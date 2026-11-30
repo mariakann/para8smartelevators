@@ -1,18 +1,18 @@
-import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 // Admin screen: the floor map and a card for every elevator, with fixed data.
-// TODO: read the elevators from Eirini's list once it exists
+// TODO: read the elevators from getElevators() of DatabaseRepository through the api
 
-type ElevatorStatus = "IDLE" | "UP" | "DOWN";
+// the statuses EmergencyRestController uses: EMERGENCY after an alarm, IDLE after the reset
+type ElevatorStatus = "IDLE" | "EMERGENCY";
 
-// same fields as the elevators table, nextStops as in the status update of the api
+// same fields as the elevators table
 interface Elevator {
     id: string;
     capacity: number;
     currentFloor: number;
     status: ElevatorStatus;
-    nextStops: number[];
 }
 
 // same floors as the floors table, 0 is the ground floor
@@ -29,16 +29,29 @@ const floors = Array.from({ length: maxFloor - minFloor + 1 }, (_, index) => ({
     isRestricted: index >= firstRestrictedFloor,
 })).reverse();
 
-// example data until Eirini's list exists, A, B and C like the elevators table
-const elevators: Elevator[] = [
-    { id: "A", capacity: 8, currentFloor: 0, status: "IDLE", nextStops: [] },
-    { id: "B", capacity: 8, currentFloor: 3, status: "UP", nextStops: [5, 8] },
-    { id: "C", capacity: 8, currentFloor: 7, status: "DOWN", nextStops: [2, 0] },
+// example data until the api is ready: A at 0, B at 4, C at 9, as in MvpDemo and EmergencyModal
+const startElevators: Elevator[] = [
+    { id: "A", capacity: 8, currentFloor: 0, status: "IDLE" },
+    { id: "B", capacity: 8, currentFloor: 4, status: "IDLE" },
+    { id: "C", capacity: 8, currentFloor: 9, status: "IDLE" },
 ];
+
+// like triggerEmergency(): no elevator stays IDLE
+export function afterAlarm(list: Elevator[]): Elevator[] {
+    return list.map((elevator) => ({ ...elevator, status: "EMERGENCY" }));
+}
+
+// like resetSystem(): every elevator is IDLE again
+export function afterReset(list: Elevator[]): Elevator[] {
+    return list.map((elevator) => ({ ...elevator, status: "IDLE" }));
+}
 
 const rowHeight = 22;
 
 export default function AdminDashboard({ role }: { role: string }) {
+    const [elevators, setElevators] = useState(startElevators);
+    const alarm = elevators.some((elevator) => elevator.status !== "IDLE");
+
     if (role !== "ADMIN") {
         return (
             <View style={styles.container}>
@@ -54,6 +67,14 @@ export default function AdminDashboard({ role }: { role: string }) {
             <Text style={styles.subtitle}>
                 Admin Screen ({minFloor}-{maxFloor} Όροφοι / {elevators.length} Ανελκυστήρες)
             </Text>
+
+            {alarm && (
+                <View style={styles.alarmBanner}>
+                    <Text style={styles.alarmTitle}>Συναγερμός</Text>
+                    <Text style={styles.alarmText}>Κανένας ανελκυστήρας δεν είναι διαθέσιμος.</Text>
+                </View>
+            )}
+
             <Text style={styles.heading}>Χάρτης Ορόφων (δεδομένα παραδείγματος)</Text>
 
             <View style={styles.card}>
@@ -90,51 +111,48 @@ export default function AdminDashboard({ role }: { role: string }) {
                     <Text style={styles.cardTitle}>Ανελκυστήρας {elevator.id}</Text>
                     <Text style={styles.text}>Τρέχων Όροφος: {elevator.currentFloor}</Text>
                     <Text style={styles.text}>
-                        Κατάσταση: <Text style={styles.statusText}>{statusLabel(elevator.status)}</Text>
+                        Κατάσταση:{" "}
+                        <Text style={elevator.status === "IDLE" ? styles.statusText : styles.statusAlarm}>
+                            {statusLabel(elevator.status)}
+                        </Text>
                     </Text>
                 </View>
             ))}
+
+            <Text style={styles.heading}>Δοκιμή συναγερμού</Text>
+            <Text style={styles.note}>
+                Μέχρι να συνδεθεί το api, οι καταστάσεις αλλάζουν εδώ όπως στο EmergencyRestController.
+            </Text>
+            {alarm ? (
+                <Pressable style={styles.resetButton} onPress={() => setElevators(afterReset(elevators))}>
+                    <Text style={styles.buttonText}>Επαναφορά συστήματος</Text>
+                </Pressable>
+            ) : (
+                <Pressable style={styles.alarmButton} onPress={() => setElevators(afterAlarm(elevators))}>
+                    <Text style={styles.buttonText}>Συναγερμός</Text>
+                </Pressable>
+            )}
         </ScrollView>
     );
 }
 
 function MapCell({ elevator, floor }: { elevator: Elevator; floor: number }) {
-    if (elevator.currentFloor === floor) {
-        return (
-            <View style={styles.cell}>
-                <View style={styles.car}>
-                    <Text style={styles.carText}>
-                        {elevator.id}
-                        {arrow(elevator.status)}
-                    </Text>
-                </View>
-            </View>
-        );
+    if (elevator.currentFloor !== floor) {
+        return <View style={styles.cell} />;
     }
 
     return (
         <View style={styles.cell}>
-            {elevator.nextStops.includes(floor) && <View style={styles.stopDot} />}
+            <View style={[styles.car, elevator.status !== "IDLE" && styles.carAlarm]}>
+                <Text style={styles.carText}>{elevator.id}</Text>
+            </View>
         </View>
     );
 }
 
-function arrow(status: ElevatorStatus): string {
-    if (status === "UP") {
-        return "▲";
-    }
-    if (status === "DOWN") {
-        return "▼";
-    }
-    return "";
-}
-
 function statusLabel(status: ElevatorStatus): string {
-    if (status === "UP") {
-        return "Ανεβαίνει";
-    }
-    if (status === "DOWN") {
-        return "Κατεβαίνει";
+    if (status === "EMERGENCY") {
+        return "Έκτακτη ανάγκη";
     }
     return "Σε αναμονή";
 }
@@ -189,6 +207,50 @@ const styles = StyleSheet.create({
         color: "#38bdf8",
         fontStyle: "italic",
     },
+    statusAlarm: {
+        color: "#f87171",
+        fontWeight: "bold",
+    },
+    alarmBanner: {
+        backgroundColor: "#991b1b",
+        padding: 16,
+        borderRadius: 10,
+        marginBottom: 4,
+    },
+    alarmTitle: {
+        fontSize: 18,
+        fontWeight: "bold",
+        color: "#ffffff",
+    },
+    alarmText: {
+        fontSize: 15,
+        color: "#fee2e2",
+        marginTop: 4,
+    },
+    note: {
+        fontSize: 14,
+        color: "#94a3b8",
+        marginBottom: 12,
+    },
+    alarmButton: {
+        backgroundColor: "#991b1b",
+        padding: 14,
+        borderRadius: 8,
+        alignItems: "center",
+        marginBottom: 40,
+    },
+    resetButton: {
+        backgroundColor: "#166534",
+        padding: 14,
+        borderRadius: 8,
+        alignItems: "center",
+        marginBottom: 40,
+    },
+    buttonText: {
+        color: "#ffffff",
+        fontSize: 16,
+        fontWeight: "bold",
+    },
     row: {
         flexDirection: "row",
         alignItems: "center",
@@ -240,15 +302,12 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         backgroundColor: "#2563eb",
     },
+    carAlarm: {
+        backgroundColor: "#991b1b",
+    },
     carText: {
         color: "#ffffff",
         fontSize: 11,
         fontWeight: "bold",
-    },
-    stopDot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        backgroundColor: "#38bdf8",
     },
 });
