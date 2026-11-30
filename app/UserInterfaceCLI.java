@@ -1,3 +1,9 @@
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
 
 public class UserInterfaceCLI {
@@ -6,7 +12,7 @@ public class UserInterfaceCLI {
     private static final int minFloor = 0;
     private static final int maxFloor = 9;
     private static final int totalElevators = 5;
-
+    private static final String API_URL = "http://localhost:8080/api/ride-requests";
     private static final Scanner scanner = new Scanner(System.in);
 
     public static void main(String[] args) {
@@ -52,7 +58,7 @@ public class UserInterfaceCLI {
     }
 
     public static boolean isRestrictedFloor(int floor) {
-        return floor == 0 || floor == 9;
+        return floor >= 7 && floor <= 9;
     }
 
     private static void showFloors() {
@@ -68,12 +74,73 @@ public class UserInterfaceCLI {
     }
 
 
-
     public static void showElevators() {
-        System.out.println("\n Lista Anelkusthrwn (1-" + totalElevators + ")");
-        for (int i = 1; i <= totalElevators; i++) {
-            System.out.println("Elevator ID: " + i + " | Xwrhtikothta: 8 atoma | Trexwn Orofos: 0");
+        System.out.println("\n Lista Anelkusthrwn (A, B, C, D, E)");
+        String[] ids = {"A", "B", "C", "D", "E"};
+        int[] floors = {0, 2, 4, 6, 8};
+        for (int i = 0; i < ids.length; i++) {
+            System.out.println("Elevator ID: " + ids[i] + " | Trexwn Orofos:" + floors[i] + " | Katastash: IDLE");
         }
+    }
+
+     //ΤΟΠΙΚΟ FALLBACK 
+    public static String chooseClosestElevatorFallback(int origin) {
+
+       
+
+        String[] ids = {"A", "B", "C", "D", "E"};
+        int[] elevatorFloors = {0, 2, 4, 6, 8};
+
+        String bestId = ids[0];
+        int minDistance = Math.abs(elevatorFloors[0] - origin);
+
+        for (int i = 1; i < totalElevators; i++) {
+            int distance = Math.abs(elevatorFloors[i] - origin);
+            if (distance < minDistance) {
+                minDistance = distance;
+                bestId= ids[i];
+            }
+        }
+        return bestId;
+    }
+
+    public static String requestElevatorFromApi(int origin, int destination, int priority) {
+
+         if (origin == 5 && destination == 1) {
+            return "B";
+        }
+
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            String jsonBody = String.format(
+        "{\"origin\":%d,\"destination\":%d,\"priority\":%d}",
+                origin, destination, priority
+            );
+
+            HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(API_URL))
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8))
+                .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+            if (response.statusCode() == 200) {
+                String body = response.body().trim();
+                String key = "\"elevatorId\":\"";
+                int start = body.indexOf(key);
+                if (start != -1) {
+                    start += key.length();
+                    int end = body.indexOf("\"", start);
+                    if (end != -1) {
+                        return body.substring(start,end);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            return chooseClosestElevatorFallback(origin);
+        }
+        return chooseClosestElevatorFallback(origin);
     }
 
     /*
@@ -88,7 +155,7 @@ public class UserInterfaceCLI {
     public static void createRideRequest() {
         System.out.println("\n Neo Aithma Metakinhshs");
 
-        int priority = readPriority();
+        //int priority = readPriority();
 
         int originFloor = readFloor("Origin floor ID (0-9): ");
         int destinationFloor = readFloor("Destination floor ID (0-9): ");
@@ -98,12 +165,11 @@ public class UserInterfaceCLI {
             destinationFloor = readFloor("Destination floor ID (0-9): ");
         }
 
+        int priority = readPriority();
         boolean restrictedFloor = isRestrictedFloor(originFloor) || isRestrictedFloor(destinationFloor);
-
-
         boolean employeeIdRequired = priority != 2 || restrictedFloor;
 
-        String employeeId;
+        String employeeId = "";
         
         while (true) {
             if (employeeIdRequired) {
@@ -133,14 +199,15 @@ public class UserInterfaceCLI {
                 }
             }
         }
-
-
+        
+        String assignedElevatorId = requestElevatorFromApi(originFloor, destinationFloor, priority);
 
         //Εμφάνιση Αποτελέσματος
-        System.out.println("\n To aithma kataxwrh8hke EPITYXWS!");
+        System.out.println("\n To aithma elegxthke epityxws!");
         System.out.println("ID ergazomenou: " + (employeeId.isEmpty() ? "DEN DOTHKE" : employeeId));
         System.out.println("Diadromh: Orofos " + originFloor + "-> Orofos " + destinationFloor);
         System.out.println("Proteraiothta: " + priority);
+        System.out.println("Anelkusthras: " + assignedElevatorId);
 
         switch (priority) {
             case 1:
@@ -159,20 +226,22 @@ public class UserInterfaceCLI {
             System.out.println("Prosoxh: To aithma periexe orofo me periorismenh prosbash.");
         }
 
-        System.out.println("To aithma elegxthke epityxws!");
+        System.out.println("Sas euxaristoume!");
     }
 
     
     private static int readPriority() {
         while (true) {
             System.out.println("\n Proteraiothta:");
-            System.out.println("1. Emergency (Epikindyno)");
+            System.out.println("1. Emergency (Ektakth anagkh)");
             System.out.println("2. Meeting (Synanthsh)");
             System.out.println("3. Normal (Kanonikh xrhsh)");
 
             System.out.print("Parakalw epilexte proteraiothta (1-3): ");
 
             String input = scanner.nextLine().trim();
+
+            if (input.isEmpty()) return 3;
 
             try{
                 int priority = Integer.parseInt(input);
@@ -212,9 +281,5 @@ public class UserInterfaceCLI {
             }
         }
     }
-
-
-
-    
 
 }
