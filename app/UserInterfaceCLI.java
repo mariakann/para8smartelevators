@@ -5,7 +5,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
-import java.util.Random;
 
 public class UserInterfaceCLI {
 
@@ -15,7 +14,7 @@ public class UserInterfaceCLI {
     private static final int totalElevators = 5;
     private static final String API_URL = "http://localhost:8080/api/ride-requests";
     private static final Scanner scanner = new Scanner(System.in);
-    private static final Random random = new Random();
+   
 
     public static void main(String[] args) {
         boolean running = true;
@@ -27,7 +26,6 @@ public class UserInterfaceCLI {
 
             System.out.println("1. Probolh Orofwn (" + minFloor + "-" + maxFloor + ")");
             System.out.println("2. Probolh Anelkusthrwn (1-" + totalElevators + ")");
-            System.out.println("3. Aitima Metakinhshs");
             System.out.println("3. Aitima Metakinhshs");
             System.out.println("0. Exodos");
             System.out.println("Parakalw epilexte energeia: ");
@@ -60,9 +58,6 @@ public class UserInterfaceCLI {
         scanner.close();
     }
 
-    public static boolean isRestrictedFloor(int floor) {
-        return floor >= 7 && floor <= 9;
-    }
 
     public static boolean isRestrictedFloor(int floor) {
         return floor >= 7 && floor <= 9;
@@ -74,7 +69,6 @@ public class UserInterfaceCLI {
 
             //Όροφος 0 => ΙΣΟΓΕΙΟ
             String floorName = (i == 0) ? "ISOGEIO (Ground)" : "Orofos " + i;
-            String status = isRestrictedFloor(i) ? "PERIORISMENH PROSBASH" : "KANONIKH PROSBASH";
             String status = isRestrictedFloor(i) ? "PERIORISMENH PROSBASH" : "KANONIKH PROSBASH";
             System.out.println("Floor ID: " + i + " | Onoma: "  + floorName + " | " + status);
         }
@@ -274,14 +268,14 @@ public class UserInterfaceCLI {
      AI-Role: Developer Assistant
     */
    
-    public static int readFloor(String prompt) {
+    
    
     public static int readFloor(String prompt) {
         while (true) {
             System.out.print(prompt);
             String input = scanner.nextLine().trim();
 
-            try {
+            
 
             try {
                 int floor = Integer.parseInt(input);
@@ -293,7 +287,7 @@ public class UserInterfaceCLI {
             } catch (NumberFormatException e) {
                 System.out.println("Mh egkurh eisodos! Parakalw dwste akeraio ari8mo.");
             }
-        }
+       }
     }
 
 }
