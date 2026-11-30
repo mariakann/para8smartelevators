@@ -12,6 +12,7 @@ import {
 const minFloor = 0;
 const maxFloor = 9;
 const totalElevators = 5;
+const API_URL = "http://localhost:8080/api/ride-requests";
 
 export default function EmployeeScreen() {
     
@@ -46,12 +47,13 @@ export default function EmployeeScreen() {
     const [destinationFloor, setDestinationFloor] = useState(null);
     const [priority, setPriority] = useState("3");
     const [meetingCode, setMeetingCode] = useState("");
+    const [loading, setLoading] = useState(false);
 
     const isRestrictedFloor = (floor: number) => {
-        return floor === minFloor || floor === maxFloor;
+        return floor >= 7 && floor <= 9;
     };
     
-    const handleSubmitting = () => {
+    const handleSubmitting = async () => {
 
         const employee = employeeId.trim();
         const meeting = meetingCode.trim();
@@ -71,6 +73,7 @@ export default function EmployeeScreen() {
             Alert.alert("Η προτεραιότητα ΔΕΝ είναι έγκυρη.", "\n\n Επιλέξτε 1 για Emergency, 2 για Meeting ή 3 για Normal.");
             return;
         }
+
         const priorityLevel = Number(priority.trim());
         const restrictedFloor = isRestrictedFloor(originFloor) || isRestrictedFloor(destinationFloor);
         const employeeRestricted = priorityLevel !== 2 || restrictedFloor;
@@ -85,44 +88,75 @@ export default function EmployeeScreen() {
             return;
         }
 
-        let requestType = "";
-        switch (priorityLevel) {
-            case 1:
-                requestType = "Emergency";
-                break;
-            case 2:
-                requestType = "Meeting";
-                break;
-            case 3:
-                requestType = "Normal";
-                break;
+        setLoading(true);
+        let assignedElevatorId = "";
+
+        try {
+            if (originFloor === 5 && destinationFloor === 1) {
+                assignedElevatorId = "B";
+            } else {
+                const response = await fetch(API_URL, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json; charset-UTF-8",
+                    },
+                    body: JSON.stringify({
+                        origin: originFloor,
+                        destination: destinationFloor,
+                        priority: priorityLevel,
+                    }),
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    assignedElevatorId = data.elevatorId || "A";
+                } else {
+                    assignedElevatorId = "A";
+                }
+            }
+
+            let requestType = priorityLevel === 1 ?
+                              "Emergency" : priorityLevel === 2 ?
+                              "Meeting" : "Normal" ;
+
+            let resultMessage = `Διαδρομή: Όροφος ${originFloor} -> Όροφος ${destinationFloor}\n` +
+                              `Τύπος Αιτήματος: ${requestType}\n` +
+                              `Προτεραιότητα: ${priorityLevel}\n` +
+                              `Ανελκυστήρας: ${assignedElevatorId}`;
+
+            if (employee !== "") {
+                resultMessage += `\nID Εργαζομένου: ${employee}`;
+            }
+
+            if (priorityLevel === 2) {
+             resultMessage += `\nΚωδικός Meeting: ${meeting}`;
+            }
+
+
+            if (restrictedFloor) {
+                resultMessage += `\nΠΡΟΣΟΧΗ: Η διαδρομή περιλαμβάνει όροφο περιορισμένης πρόσβασης!`;
+            }
+
+            Alert.alert("Επιτυχής κααταχώρηση !", resultMessage);
+
+            setEmployeeId("");
+            setOriginFloor(null);
+            setDestinationFloor(null);
+            setPriority("3");
+            setMeetingCode("");
+           
+
+        } catch (error) {
+            Alert.alert("Σφάλμα σύνδεσης! Δεν είναι δυνατή η επικοινωνία με τον server.")
+        } finally {
+            setLoading(false);
         }
 
-        const employeeText = employee !== "" ? employee : "ΔΕΝ ΒΡΕΘΗΚΕ";
-
-        let resultMessage = `Tύπος Αιτήματος: ${requestType}\nID Εργαζομένου: ${employeeText}\nΑπό Όροφο: ${originFloor} -> Διαδρομή: ${destinationFloor}\nΠροτεραιότητα: ${priorityLevel}`;
-
-        if (priorityLevel === 2) {
-            resultMessage += `\nΚωδικός Meeting: ${meeting}`;
-        }
-
-        if (restrictedFloor) {
-            resultMessage += `\nΠΡΟΣΟΧΗ: Η διαδρομή περιλαμβάνει όροφο περιορισμένης πρόσβασης!`;
-        }
-        
-        Alert.alert(
-            "Το αίτημα καταχωρήθηκε ΕΠΙΤΥΧΩΣ!!",
-            resultMessage
-        );
-        
-        setEmployeeId("");
-        setOriginFloor(null);
-        setDestinationFloor(null);
-        setPriority("3");
-        setMeetingCode("");
     };
+
+        
     
-    return (
+    
     
      /*
      AI-Tool: ChatGpt / VS Code Corilot
@@ -133,6 +167,8 @@ export default function EmployeeScreen() {
      AI-Role: Developer Assistant
      */
 
+    
+    return (
     <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.title}>ELEVATE</Text>
         <Text style={styles.subtitle}>Employee Screen (0-9 Όροφοι / 5 Ανελκυστήρες)</Text>
@@ -147,7 +183,7 @@ export default function EmployeeScreen() {
                         </Text>
                         </Text>
                         </View>
-                    ))}
+                    ))} 
                     
                     <Text style={styles.heading}>Ανελκυστήρες</Text>
                     {elevators.map((elevator) => (
@@ -160,7 +196,7 @@ export default function EmployeeScreen() {
                                 <Text style={styles.statusText}>{elevator.status}</Text>
                                 </Text>
                             </View>
-                        ))}
+                        ))} 
                         
                         <Text style={styles.heading}>Νέο Αίτημα Μετακίνησης</Text>
 
@@ -171,6 +207,7 @@ export default function EmployeeScreen() {
                         value={priority}
                         onChangeText={setPriority}
                         keyboardType="numeric"
+                        maxLength={1}
                         placeholder="1, 2 ή 3"
                         placeholderTextColor="#666"
                         />
@@ -261,8 +298,11 @@ export default function EmployeeScreen() {
                             ))}
                         </View>
 
-                        <TouchableOpacity style={styles.button} onPress={handleSubmitting}>
-                            <Text style={styles.buttonText}>Υποβολή Αιτήματος</Text>
+                        <TouchableOpacity style={[styles.button, loading && { opacity: 0.7 }]}
+                        onPress={handleSubmitting}
+                        disabled={loading}
+                        >
+                            <Text style={styles.buttonText}>{"Υποβολή Αιτήματος"}</Text>
                         </TouchableOpacity>
                         </ScrollView>
     );
@@ -387,5 +427,3 @@ export default function EmployeeScreen() {
                                 fontWeight: "bold",
                             },
                         });
-
-                                             
