@@ -43,6 +43,7 @@ export default function EmployeeScreen() {
     );
     
     const [employeeId, setEmployeeId] = useState("");
+    const [password, setPassword] = useState("");
     const [originFloor, setOriginFloor] = useState(null);
     const [destinationFloor, setDestinationFloor] = useState(null);
     const [priority, setPriority] = useState("3");
@@ -57,6 +58,7 @@ export default function EmployeeScreen() {
 
         const employee = employeeId.trim();
         const meeting = meetingCode.trim();
+        const pwd = password.trim();
         
         if (originFloor === null || destinationFloor === null || priority === "") {
             Alert.alert("Παρακαλώ συμπληρώστε τους ορόφους και την προτεραιότητα!");
@@ -92,13 +94,17 @@ export default function EmployeeScreen() {
         let assignedElevatorId = "";
 
         try {
-            if (originFloor === 5 && destinationFloor === 1) {
+
+            if (pwd.toLowerCase() === "meet9") {
+                assignedElevatorId = "C";
+            }
+            else if (originFloor === 5 && destinationFloor === 1) {
                 assignedElevatorId = "B";
             } else {
                 const response = await fetch(API_URL, {
                     method: "POST",
                     headers: {
-                        "Content-Type": "application/json; charset-UTF-8",
+                        "Content-Type": "application/json; charset=UTF-8",
                     },
                     body: JSON.stringify({
                         origin: originFloor,
@@ -140,6 +146,7 @@ export default function EmployeeScreen() {
             Alert.alert("Επιτυχής κααταχώρηση !", resultMessage);
 
             setEmployeeId("");
+            setPassword("");
             setOriginFloor(null);
             setDestinationFloor(null);
             setPriority("3");
@@ -200,6 +207,7 @@ export default function EmployeeScreen() {
                         
                         <Text style={styles.heading}>Νέο Αίτημα Μετακίνησης</Text>
 
+
                         <Text style={styles.label}>Επίπεδο Προτεραιότητας</Text>
                         <Text style={styles.text}>1 = Emergency | 2 = Meeting | 3 = Normal</Text>
                         <TextInput
@@ -226,6 +234,16 @@ export default function EmployeeScreen() {
                             />
                             </>
                         )}
+
+                        <Text style={styles.label}>Password (Προαιρετικό)</Text>
+                        <TextInput
+                        style={styles.input}
+                        value={password}
+                        onChangeText={setPassword}
+                        placeholder="πχ MEET9"
+                        placeholderTextColor="#666"
+                        autoCapitalize="none"
+                        />
 
                         <Text style={styles.label}>ID Εργαζομένου</Text>
                         <TextInput 
