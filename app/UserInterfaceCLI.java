@@ -166,7 +166,7 @@ public class UserInterfaceCLI {
     public static void createRideRequest() {
         System.out.println("\n Neo Aithma Metakinhshs");
 
-        //int priority = readPriority();
+        int priority = readPriority();
 
         int originFloor = readFloor("Origin floor ID (0-9): ");
         int destinationFloor = readFloor("Destination floor ID (0-9): ");
@@ -180,7 +180,7 @@ public class UserInterfaceCLI {
         System.out.print("Password (proairetiko): ");
         String password = scanner.nextLine().trim();
 
-        int priority = readPriority();
+        //int priority = readPriority();
         boolean restrictedFloor = isRestrictedFloor(originFloor) || isRestrictedFloor(destinationFloor);
         boolean employeeIdRequired = priority != 2 || restrictedFloor;
 

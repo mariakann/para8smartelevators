@@ -220,46 +220,7 @@ export default function EmployeeScreen() {
                         placeholderTextColor="#666"
                         />
 
-                        {priority.trim() === "2" && (
-                            <>
-                            <Text style={styles.label}>Κωδικός Meeting (Υποχρεωτικό)
-                            </Text>
-                            <TextInput
-                            style={styles.input}
-                            value={meetingCode}
-                            onChangeText={setMeetingCode}
-                            placeholder="πχ CODE-123"
-                            placeholderTextColor="#666"
-                            
-                            />
-                            </>
-                        )}
-
-                        <Text style={styles.label}>Password (Προαιρετικό)</Text>
-                        <TextInput
-                        style={styles.input}
-                        value={password}
-                        onChangeText={setPassword}
-                        placeholder="πχ MEET9"
-                        placeholderTextColor="#666"
-                        autoCapitalize="none"
-                        />
-
-                        <Text style={styles.label}>ID Εργαζομένου</Text>
-                        <TextInput 
-                        style={styles.input}
-                        value={employeeId}
-                        onChangeText={setEmployeeId}
-                        keyboardType="numeric"
-                        placeholder="πχ 101"
-                        placeholderTextColor="#666"
-                        />
-                        
-                        <Text style={styles.label}>
-                        Υποχρεωτικό για Emergency και Normal διαδρομές, καθώς και για διαδρομές που περιλαμβάνουν όροφο περιορισμένης πρόσβασης. Προαιρετικό για άλλους τύπους αιτημάτων.
-                        </Text>
-
-                        {/*
+                         {/*
                         AI-Tool: ChatGpt
                         AI-Model: GPT-4o
                         AI-Task: Implement origin floor button grid in EmployeeScreen
@@ -316,6 +277,46 @@ export default function EmployeeScreen() {
                             ))}
                         </View>
 
+                        {priority.trim() === "2" && (
+                            <>
+                            <Text style={styles.label}>Κωδικός Meeting (Υποχρεωτικό)
+                            </Text>
+                            <TextInput
+                            style={styles.input}
+                            value={meetingCode}
+                            onChangeText={setMeetingCode}
+                            placeholder="πχ CODE-123"
+                            placeholderTextColor="#666"
+                            
+                            />
+                            </>
+                        )}
+
+                        <Text style={styles.label}>Password (Προαιρετικό)</Text>
+                        <TextInput
+                        style={styles.input}
+                        value={password}
+                        onChangeText={setPassword}
+                        placeholder="πχ MEET9"
+                        placeholderTextColor="#666"
+                        autoCapitalize="none"
+                        />
+
+                        <Text style={styles.label}>ID Εργαζομένου</Text>
+                        <TextInput 
+                        style={styles.input}
+                        value={employeeId}
+                        onChangeText={setEmployeeId}
+                        keyboardType="numeric"
+                        placeholder="πχ 101"
+                        placeholderTextColor="#666"
+                        />
+                        
+                        <Text style={styles.label}>
+                        Υποχρεωτικό για Emergency και Normal διαδρομές, καθώς και για διαδρομές που περιλαμβάνουν όροφο περιορισμένης πρόσβασης. Προαιρετικό για άλλους τύπους αιτημάτων.
+                        </Text>
+
+                
                         <TouchableOpacity style={[styles.button, loading && { opacity: 0.7 }]}
                         onPress={handleSubmitting}
                         disabled={loading}
