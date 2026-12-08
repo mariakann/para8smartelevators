@@ -1,4 +1,5 @@
 package gr.aueb.para8.db;
+
 import java.time.OffsetDateTime;
 
 public class Elevator {
@@ -10,6 +11,7 @@ public class Elevator {
     private int capacity;
     private int currentFloor;
     private String status;
+    private boolean express;
 
     public Elevator(String id, int capacity) {
         if (id == null || id.isBlank()) {
@@ -35,7 +37,7 @@ public class Elevator {
     public String getId() {
         return id;
     }
-    
+
     public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
@@ -64,7 +66,15 @@ public class Elevator {
         this.status = status;
     }
 
-    @Override 
+    public boolean isExpress() {
+        return express;
+    }
+
+    public void setExpress(boolean express) {
+        this.express = express;
+    }
+
+    @Override
     public String toString() {
         return "Elevator{id=" + id + ", floor=" + currentFloor + ", capacity=" + capacity + ", status=" + status + "}";
     }
