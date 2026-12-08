@@ -7,12 +7,13 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 // the statuses EmergencyRestController uses: EMERGENCY after an alarm, IDLE after the reset
 type ElevatorStatus = "IDLE" | "EMERGENCY";
 
-// same fields as the elevators table
+// fields of the Elevator class in db, express is false unless setExpress(true)
 interface Elevator {
     id: string;
     capacity: number;
     currentFloor: number;
     status: ElevatorStatus;
+    express: boolean;
 }
 
 // same floors as the floors table, 0 is the ground floor
@@ -30,10 +31,11 @@ const floors = Array.from({ length: maxFloor - minFloor + 1 }, (_, index) => ({
 })).reverse();
 
 // example data until the api is ready: A at 0, B at 4, C at 9, as in MvpDemo and EmergencyModal
+// C is the express elevator, as in DispatchAlgorithmTest
 const startElevators: Elevator[] = [
-    { id: "A", capacity: 8, currentFloor: 0, status: "IDLE" },
-    { id: "B", capacity: 8, currentFloor: 4, status: "IDLE" },
-    { id: "C", capacity: 8, currentFloor: 9, status: "IDLE" },
+    { id: "A", capacity: 8, currentFloor: 0, status: "IDLE", express: false },
+    { id: "B", capacity: 8, currentFloor: 4, status: "IDLE", express: false },
+    { id: "C", capacity: 8, currentFloor: 9, status: "IDLE", express: true },
 ];
 
 // like triggerEmergency(): no elevator stays IDLE
@@ -108,13 +110,21 @@ export default function AdminDashboard({ role }: { role: string }) {
             <Text style={styles.heading}>Ανελκυστήρες</Text>
             {elevators.map((elevator) => (
                 <View key={elevator.id} style={styles.card}>
-                    <Text style={styles.cardTitle}>Ανελκυστήρας {elevator.id}</Text>
+                    <View style={styles.titleRow}>
+                        <Text style={styles.cardTitle}>Ανελκυστήρας {elevator.id}</Text>
+                        {elevator.express && (
+                            <View style={styles.expressBadge}>
+                                <Text style={styles.expressText}>Express</Text>
+                            </View>
+                        )}
+                    </View>
                     <Text style={styles.text}>Τρέχων Όροφος: {elevator.currentFloor}</Text>
                     <Text style={styles.text}>
                         Κατάσταση:{" "}
                         <Text style={elevator.status === "IDLE" ? styles.statusText : styles.statusAlarm}>
                             {statusLabel(elevator.status)}
                         </Text>
+                        <Text style={styles.statusCode}> ({elevator.status})</Text>
                     </Text>
                 </View>
             ))}
@@ -192,11 +202,27 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "#2c2c2c",
     },
+    titleRow: {
+        flexDirection: "row",
+        alignItems: "center",
+        marginBottom: 6,
+    },
     cardTitle: {
         fontSize: 16,
         fontWeight: "bold",
-        marginBottom: 6,
         color: "#ffffff",
+    },
+    expressBadge: {
+        marginLeft: 8,
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 10,
+        backgroundColor: "#0c4a6e",
+    },
+    expressText: {
+        fontSize: 12,
+        fontWeight: "bold",
+        color: "#7dd3fc",
     },
     text: {
         fontSize: 15,
@@ -210,6 +236,10 @@ const styles = StyleSheet.create({
     statusAlarm: {
         color: "#f87171",
         fontWeight: "bold",
+    },
+    statusCode: {
+        fontSize: 12,
+        color: "#94a3b8",
     },
     alarmBanner: {
         backgroundColor: "#991b1b",
