@@ -1,12 +1,11 @@
 package gr.aueb.para8.core;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-
-import java.util.List;
-
 import org.junit.jupiter.api.Test;
 
 import gr.aueb.para8.db.Elevator;
@@ -133,5 +132,20 @@ class DispatchAlgorithmTest {
         Elevator chosen = algorithm.chooseElevator(ride, List.of(d, e));
 
         assertNull(chosen);
+    }
+
+    @Test
+    void choosesTheIdleExpressElevatorForAMeeting() {
+        RideRequest ride = new RideRequest(7L, 5, 1, RideRequest.MEETING);
+        Elevator near = new Elevator("B", 8);
+        near.setCurrentFloor(4);
+        Elevator express = new Elevator("C", 8);
+        express.setCurrentFloor(9);
+        express.setExpress(true);
+
+        Elevator chosen = algorithm.chooseElevator(ride, List.of(near, express));
+
+        assertSame(express, chosen);
+
     }
 }
