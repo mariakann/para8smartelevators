@@ -54,7 +54,7 @@ public class EvaluationSystemCLI {
         System.out.println("Normal average: "
                 + evaluator.averageWaitTimeFor(rides, List.of(a, b, c), RideRequest.NORMAL) + " seconds");
 
-        generateReport();
+        generateReport(rides, List.of(a, b, c));
     }
 
     public static int calculateWaitTime(int elevatorFloor, int originFloor) {
@@ -66,7 +66,13 @@ public class EvaluationSystemCLI {
         System.out.println("Load test not implemented yet.");
     }
 
-    public static void generateReport() {
-        System.out.println("Report not implemented yet.");
+    public static void generateReport(List<RideRequest> rides, List<Elevator> elevators) {
+        WaitTimeEvaluator evaluator = new WaitTimeEvaluator();
+        System.out.println("Emergency average: "
+                + evaluator.averageWaitTimeFor(rides, elevators, RideRequest.EMERGENCY) + " seconds");
+        System.out.println("Meeting average: "
+                + evaluator.averageWaitTimeFor(rides, elevators, RideRequest.MEETING) + " seconds");
+        System.out.println("Normal average: "
+                + evaluator.averageWaitTimeFor(rides, elevators, RideRequest.NORMAL) + " seconds");
     }
 }
