@@ -14,4 +14,13 @@ public class ClientRestControllerTest {
 
         assertEquals("B", elevatorId);
     }
+            @Test
+        public void choosesExpressElevatorForMeeting() throws Exception {
+            ClientRestController controller = new ClientRestController(10);
+
+            String elevatorId = controller.requestElevator(5, 1, 2);
+
+            assertEquals("C", elevatorId);
+        }
+
 }

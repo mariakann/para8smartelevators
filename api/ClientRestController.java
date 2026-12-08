@@ -44,6 +44,7 @@ public class ClientRestController implements HttpHandler {
 
             b.setCurrentFloor(4);
             c.setCurrentFloor(9);
+            c.setExpress(true);
             elevators = List.of(a, b, c);
         } else {
             elevators = repository.getElevators();
