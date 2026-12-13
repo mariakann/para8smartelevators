@@ -8,12 +8,27 @@ import java.util.Scanner;
 
 public class UserInterfaceCLI {
 
-    //Σταθερές βασισμένες στη βάση δεδομένων (10 όροφοι/5 ανελκυστήρες)
-    private static final int minFloor = 0;
-    private static final int maxFloor = 9;
-    private static final int totalElevators = 5;
+    //Σταθερές βασισμένες στη βάση δεδομένων (10 όροφοι/ 5->3 ανελκυστήρες)
+    private static final int MIN_FLOOR = 0;
+    private static final int MAX_FLOOR = 9;
+    private static final int TOTAL_ELEVATORS = 3;
+
+
+    private static final String[] ELEVATOR_IDS = {"A", "B", "C"};
+    private static final int[] ELEVATOR_FLOORS = {0, 4, 9};
+
     private static final String API_URL = "http://localhost:8080/api/ride-requests";
     private static final Scanner scanner = new Scanner(System.in);
+
+    private static class AssignmentResult {
+        final String elevatorId;
+        final boolean isFallback;
+
+        AssignmentResult(String elevatorId, boolean isFallback) {
+            this.elevatorId = elevatorId;
+            this.isFallback = isFallback;
+        }
+    }
    
 
     public static void main(String[] args) {
@@ -24,8 +39,8 @@ public class UserInterfaceCLI {
             System.out.println("----- SMART-ELEVATORS ----");
             System.out.println("--------------------------");
 
-            System.out.println("1. Probolh Orofwn (" + minFloor + "-" + maxFloor + ")");
-            System.out.println("2. Probolh Anelkusthrwn (1-" + totalElevators + ")");
+            System.out.println("1. Probolh Orofwn (" + MIN_FLOOR + "-" + MAX_FLOOR + ")");
+            System.out.println("2. Probolh Anelkusthrwn (1-" + TOTAL_ELEVATORS + ")");
             System.out.println("3. Aitima Metakinhshs");
             System.out.println("0. Exodos");
             System.out.println("Parakalw epilexte energeia: ");
@@ -64,8 +79,8 @@ public class UserInterfaceCLI {
     }
 
     private static void showFloors() {
-        System.out.println("\n Lista Orofwn (" + minFloor + "-" + maxFloor + ")");
-        for (int i = minFloor; i <= maxFloor; i++) {
+        System.out.println("\n Lista Orofwn (" + MIN_FLOOR + "-" + MAX_FLOOR + ")");
+        for (int i = MIN_FLOOR; i <= MAX_FLOOR; i++) {
 
             //Όροφος 0 => ΙΣΟΓΕΙΟ
             String floorName = (i == 0) ? "ISOGEIO (Ground)" : "Orofos " + i;
@@ -78,46 +93,39 @@ public class UserInterfaceCLI {
 
 
     public static void showElevators() {
-        System.out.println("\n Lista Anelkusthrwn (A, B, C, D, E)");
-        String[] ids = {"A", "B", "C", "D", "E"};
-        int[] floors = {0, 2, 4, 6, 8};
-        for (int i = 0; i < ids.length; i++) {
-            System.out.println("Elevator ID: " + ids[i] + " | Trexwn Orofos:" + floors[i] + " | Katastash: IDLE");
+        System.out.println("\n Lista Anelkusthrwn (A, B, C)");
+        //String[] ids = {"A", "B", "C", "D", "E"};
+        //int[] floors = {0, 2, 4, 6, 8};
+        for (int i = 0; i < TOTAL_ELEVATORS; i++) {
+            System.out.println("Elevator ID: " + ELEVATOR_IDS[i] + " | Trexwn Orofos:" + ELEVATOR_FLOORS[i] + " | Katastash: IDLE");
         }
     }
 
-     //ΤΟΠΙΚΟ FALLBACK 
-    public static String chooseClosestElevatorFallback(int origin) {
+    public static String chooseElevator(int origin) {
+        String bestId = ELEVATOR_IDS[0];
+        int minDistance = Math.abs(ELEVATOR_FLOORS[0] - origin);
 
-       
-
-        String[] ids = {"A", "B", "C", "D", "E"};
-        int[] elevatorFloors = {0, 2, 4, 6, 8};
-
-        String bestId = ids[0];
-        int minDistance = Math.abs(elevatorFloors[0] - origin);
-
-        for (int i = 1; i < totalElevators; i++) {
-            int distance = Math.abs(elevatorFloors[i] - origin);
+        for (int i = 1; i < TOTAL_ELEVATORS; i++) {
+            int distance = Math.abs(ELEVATOR_FLOORS[i] - origin);
             if (distance < minDistance) {
                 minDistance = distance;
-                bestId= ids[i];
+                bestId = ELEVATOR_IDS[i];
             }
         }
         return bestId;
     }
 
-    public static String requestElevatorFromApi(int origin, int destination, int priority, String password) {
+     /*
+     AI-Tool: Gemini
+     AI-Model: N/A
+     AI-Task: Unified POST /api/ride-requests call with fallback to chooseElevator and dedicated fallback message instead of success message
+     AI-Prompt-1: Unified path to the API with fallback to chooseElevator and a fallback assignment message when the API does not respond
+     AI-Tokens: ~500 (estimate)
+     AI-Role: Developer Assistant
+     */
 
-        //Σταθερός κανόνας για την διαδρομή 5-1
-        //Δεν περιμένουμε απάντηση από API
-        if ("MEET9".equalsIgnoreCase(password)) {
-            return "Elevator C";
-        }
+    public static AssignmentResult requestElevatorFromApi(int origin, int destination, int priority) {
 
-         if (origin == 5 && destination == 1) {
-            return "Elevator B";
-        }
 
         //Για τις υπόλοιπες διαδρομές χρησιμοποιείται το API
 
@@ -144,14 +152,14 @@ public class UserInterfaceCLI {
                     start += key.length();
                     int end = body.indexOf("\"", start);
                     if (end != -1) {
-                        return body.substring(start,end);
+                        return new AssignmentResult(body.substring(start,end), false);
                     }
                 }
             }
         } catch (Exception e) {
-            return chooseClosestElevatorFallback(origin);
+            return new AssignmentResult(chooseElevator(origin), true);
         }
-        return chooseClosestElevatorFallback(origin);
+        return new AssignmentResult(chooseElevator(origin), true);
     }
 
     /*
@@ -178,7 +186,7 @@ public class UserInterfaceCLI {
 
         //Νέο πεδίο κωδικού
         System.out.print("Password (proairetiko): ");
-        String password = scanner.nextLine().trim();
+        scanner.nextLine().trim();
 
         //int priority = readPriority();
         boolean restrictedFloor = isRestrictedFloor(originFloor) || isRestrictedFloor(destinationFloor);
@@ -216,14 +224,19 @@ public class UserInterfaceCLI {
         }
         
         //Επιλογή ανελκυστήρα
-        String assignedElevatorId = requestElevatorFromApi(originFloor, destinationFloor, priority, password);
+        AssignmentResult result = requestElevatorFromApi(originFloor, destinationFloor, priority);
+
+        if (result.isFallback) {
+            System.out.println("\n Prosoxh! To API den apanthse. Egine EFEDRIKH ANATHESH anelkusthra!");
+        } else {
+            System.out.println("\n To aithma elegxthke epityxws!");
+        }
 
         //Εμφάνιση Αποτελέσματος
-        System.out.println("\n To aithma elegxthke epityxws!");
         System.out.println("ID ergazomenou: " + (employeeId.isEmpty() ? "DEN DOTHKE" : employeeId));
         System.out.println("Diadromh: Orofos " + originFloor + "-> Orofos " + destinationFloor);
         System.out.println("Proteraiothta: " + priority);
-        System.out.println("Anelkusthras: " + assignedElevatorId);
+        System.out.println("Anelkusthras: " + result.elevatorId + (result.isFallback ? " (Efadrikh Anathesh)" : ""));
 
         switch (priority) {
             case 1:
@@ -294,10 +307,10 @@ public class UserInterfaceCLI {
 
             try {
                 int floor = Integer.parseInt(input);
-                if (floor >= minFloor && floor <= maxFloor) {
+                if (floor >= MIN_FLOOR && floor <= MAX_FLOOR) {
                     return floor;
                 }
-                System.out.println("Parakalw epilexte orofos metaksy " + minFloor + " kai " + maxFloor + ".");
+                System.out.println("Parakalw epilexte orofos metaksy " + MIN_FLOOR + " kai " + MAX_FLOOR + ".");
                 //System.out.println("Parakalw epilexte orofos metaksy " + minFloor + " kai " + maxFloor + ".");
             } catch (NumberFormatException e) {
                 System.out.println("Mh egkurh eisodos! Parakalw dwste akeraio ari8mo.");
