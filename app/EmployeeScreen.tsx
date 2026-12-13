@@ -9,10 +9,15 @@ import {
     Alert,
 } from "react-native";
 
-const minFloor = 0;
-const maxFloor = 9;
-const totalElevators = 5;
+const MIN_FLOOR = 0;
+const MAX_FLOOR = 9;
+const TOTAL_ELEVATORS = 3;
+
+const ELEVATOR_IDS = ["A", "B", "C"];
+const ELEVATOR_FLOORS = [0, 4, 9];
+
 const API_URL = "http://localhost:8080/api/ride-requests";
+
 
 export default function EmployeeScreen() {
     
@@ -26,7 +31,7 @@ export default function EmployeeScreen() {
     */
     
     const [floors] = useState(
-        Array.from({ length: maxFloor - minFloor + 1 }, (_, index) => ({
+        Array.from({ length: MAX_FLOOR - MIN_FLOOR + 1 }, (_, index) => ({
             id: index,
             name: index === 0 ? "ΙΣΟΓΕΙΟ (Ground)" : `ΟΡΟΦΟΣ ${index}`,
             isRestricted: index >= 7 && index <= 9, // Όροφοι 7, 8, 9 είναι περιορισμένοι
@@ -34,10 +39,10 @@ export default function EmployeeScreen() {
     );
     
     const [elevators] = useState(
-        Array.from({ length: totalElevators }, (_, index) => ({
-            id: index + 1,
+        Array.from({ length: TOTAL_ELEVATORS }, (_, index) => ({
+            id: ELEVATOR_IDS[index],
             capacity: 8,
-            currentFloor: 0,
+            currentFloor: ELEVATOR_FLOORS[index],
             status: "idle",
         }))
     );
@@ -50,15 +55,60 @@ export default function EmployeeScreen() {
     const [meetingCode, setMeetingCode] = useState("");
     const [loading, setLoading] = useState(false);
 
-    const isRestrictedFloor = (floor: number) => {
+    const isRestrictedFloor = (floor) => {
         return floor >= 7 && floor <= 9;
     };
+
+
+    const chooseElevator = (origin) => {
+        let bestId = ELEVATOR_IDS[0];
+        let minDistance = Math.abs(ELEVATOR_FLOORS[0] - origin);
+
+        for (let i = 1; i < TOTAL_ELEVATORS; i++) {
+            const distance = Math.abs(ELEVATOR_FLOORS[i] - origin);
+            if (distance < minDistance) {
+                minDistance = distance;
+                bestId = ELEVATOR_IDS[i];
+            }
+        }
+        return bestId;
+    };
+
+
+
+
+
+    const requestElevatorFromApi = async (origin, destination, priorityLevel) => {
+        try {
+            const response = await fetch(API_URL, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json; charset=UTF-8",
+                },
+                body: JSON.stringify({
+                    origin,
+                    destination,
+                    priority: priorityLevel,
+                })
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                if(data && typeof data.elevatorId === "string" && data.elevatorId.trim() !== "") {
+                    return {elevatorId: data.elevatorId.trim(), isFallback: false };
+                }
+            }
+        } catch {
+            return {elevatorId: chooseElevator(origin), isFallback: true };
+        }
+        return {elevatorId: chooseElevator(origin), isFallback: true };
+    }
     
     const handleSubmitting = async () => {
 
         const employee = employeeId.trim();
         const meeting = meetingCode.trim();
-        const pwd = password.trim();
+        password.trim();
         
         if (originFloor === null || destinationFloor === null || priority === "") {
             Alert.alert("Παρακαλώ συμπληρώστε τους ορόφους και την προτεραιότητα!");
@@ -91,41 +141,18 @@ export default function EmployeeScreen() {
         }
 
         setLoading(true);
-        let assignedElevatorId = "";
 
         try {
 
-            if (pwd.toLowerCase() === "meet9") {
-                assignedElevatorId = "C";
-            }
-            else if (originFloor === 5 && destinationFloor === 1) {
-                assignedElevatorId = "B";
-            } else {
-                const response = await fetch(API_URL, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json; charset=UTF-8",
-                    },
-                    body: JSON.stringify({
-                        origin: originFloor,
-                        destination: destinationFloor,
-                        priority: priorityLevel,
-                    }),
-                });
+            const result = await requestElevatorFromApi(originFloor, destinationFloor, priority);
+            const requestType = priorityLevel === 1 ? "Emergency" : priorityLevel === 2 ? "Meeting" : "Normal";
+            const alertTitle = result.isFallback ? "Εφεδρική Ανάθεση Αωελκυστήρα" : "Το αίτημα ελέγχθηκε επιτυχώς!"
 
-                if (response.ok) {
-                    const data = await response.json();
-                    assignedElevatorId = data.elevatorId || "A";
-                } else {
-                    assignedElevatorId = "A";
-                }
-            }
 
-            let requestType = priorityLevel === 1 ?
-                              "Emergency" : priorityLevel === 2 ?
-                              "Meeting" : "Normal" ;
-
-            let resultMessage = `Διαδρομή: Όροφος ${originFloor} -> Όροφος ${destinationFloor}\n` +
+            let resultMessage = result.isFallback ? "Προσοχή! Το API δεν απάντησε. Έγινε ΕΦΕΔΡΙΚΗ ΑΝΑΘΕΣΗ ανελκυστήρα!\n\n" : "";
+            
+            resultMessage +=
+                              `Διαδρομή: Όροφος ${originFloor} -> Όροφος ${destinationFloor}\n` +
                               `Τύπος Αιτήματος: ${requestType}\n` +
                               `Προτεραιότητα: ${priorityLevel}\n` +
                               `Ανελκυστήρας: ${assignedElevatorId}`;
@@ -143,7 +170,7 @@ export default function EmployeeScreen() {
                 resultMessage += `\nΠΡΟΣΟΧΗ: Η διαδρομή περιλαμβάνει όροφο περιορισμένης πρόσβασης!`;
             }
 
-            Alert.alert("Επιτυχής κααταχώρηση !", resultMessage);
+            Alert.alert(alertTitle, resultMessage);
 
             setEmployeeId("");
             setPassword("");
@@ -153,8 +180,6 @@ export default function EmployeeScreen() {
             setMeetingCode("");
            
 
-        } catch (error) {
-            Alert.alert("Σφάλμα σύνδεσης! Δεν είναι δυνατή η επικοινωνία με τον server.")
         } finally {
             setLoading(false);
         }
@@ -178,7 +203,7 @@ export default function EmployeeScreen() {
     return (
     <ScrollView contentContainerStyle={styles.container}>
         <Text style={styles.title}>ELEVATE</Text>
-        <Text style={styles.subtitle}>Employee Screen (0-9 Όροφοι / 5 Ανελκυστήρες)</Text>
+        <Text style={styles.subtitle}>Employee Screen (0-9 Όροφοι / 3 Ανελκυστήρες)</Text>
         <Text style={styles.heading}>Διαθέσιμοι Όροφοι</Text>
         {floors.map((floor) => (
             <View key={floor.id} style={styles.card}>
@@ -192,7 +217,7 @@ export default function EmployeeScreen() {
                         </View>
                     ))} 
                     
-                    <Text style={styles.heading}>Ανελκυστήρες</Text>
+                    <Text style={styles.heading}>Ανελκυστήρες (A, B, C)</Text>
                     {elevators.map((elevator) => (
                         <View key={elevator.id} style={styles.card}>
                             <Text style={styles.cardTitle}>Ανελκυστήρας {elevator.id}</Text>
@@ -232,7 +257,7 @@ export default function EmployeeScreen() {
                         {/* ΚΟΥΜΠΙΑ ΟΡΟΦΩΝ ΑΦΕΤΗΡΙΑΣ (0-9)*/}
                         <Text style={styles.label}>Όροφος Αφετηρίας (0-9)</Text>
                         <View style={styles.floorGrid}>
-                            {Array.from({ length: maxFloor - minFloor + 1 }, (_, i) => i).map((floor) => (
+                            {Array.from({ length: MAX_FLOOR - MIN_FLOOR + 1 }, (_, i) => MIN_FLOOR + i).map((floor) => (
                                 <TouchableOpacity
                                     key={`origin-${floor}`}
                                     style={[
@@ -256,7 +281,7 @@ export default function EmployeeScreen() {
                         {/* ΚΟΥΜΠΙΑ ΟΡΟΦΩΝ ΠΡΟΟΡΙΣΜΟΥ (0-9)*/}
                         <Text style={styles.label}>Όροφος Προορισμού (0-9)</Text>
                         <View style={styles.floorGrid}>
-                            {Array.from({ length: maxFloor - minFloor + 1 }, (_, i) => i).map((floor) => (
+                            {Array.from({ length: MAX_FLOOR - MIN_FLOOR + 1 }, (_, i) => MIN_FLOOR + i).map((floor) => (
                                 <TouchableOpacity
                                     key={`destination-${floor}`}
                                     style={[
@@ -297,7 +322,7 @@ export default function EmployeeScreen() {
                         style={styles.input}
                         value={password}
                         onChangeText={setPassword}
-                        placeholder="πχ MEET9"
+                        placeholder="πχ MEET1"
                         placeholderTextColor="#666"
                         autoCapitalize="none"
                         />
