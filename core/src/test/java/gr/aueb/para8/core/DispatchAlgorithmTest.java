@@ -82,9 +82,9 @@ class DispatchAlgorithmTest {
         Elevator elevator = new Elevator("A", 8);
 
         assertThrows(IllegalArgumentException.class,
-            () -> algorithm.chooseElevator(null, List.of(elevator)));
+                () -> algorithm.chooseElevator(null, List.of(elevator)));
         assertThrows(IllegalArgumentException.class,
-            () -> algorithm.chooseElevator(ride, null));
+                () -> algorithm.chooseElevator(ride, null));
     }
 
     @Test
@@ -93,13 +93,13 @@ class DispatchAlgorithmTest {
         a.setCurrentFloor(5);
 
         Elevator c = new Elevator("C", 8);
-        c.setCurrentFloor(11);
+        c.setCurrentFloor(9);
 
         RideRequest ride = new RideRequest(1L, 5, 10, RideRequest.NORMAL);
 
         Elevator chosen = algorithm.chooseElevator(ride, List.of(a, c));
 
-        assertEquals("A", chosen.getId());
+        assertSame(a, chosen);
     }
 
     @Test
@@ -115,7 +115,7 @@ class DispatchAlgorithmTest {
 
         Elevator chosen = algorithm.chooseElevator(ride, List.of(a, b));
 
-        assertEquals("A", chosen.getId());
+        assertSame(a, chosen);
     }
 
     @Test
