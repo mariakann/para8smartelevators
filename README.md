@@ -13,13 +13,10 @@
 ## Απαιτήσεις
 Java 17 και Maven. Για τις οθόνες, Node.js.
 ## Έλεγχοι
-Από τον φάκελο κάθε module:
+Από τη ρίζα του project:
+
 ```bash
-cd db
 mvn test
-cd ../core
-mvn test
-```
 ## Βάση
 Οι ρυθμίσεις μένουν στον υπολογιστή σου, στο `db/src/main/resources/db.properties`.
 Το αρχείο είναι στο `.gitignore` και δεν ανεβαίνει.
