@@ -17,6 +17,7 @@ Java 17 και Maven. Για τις οθόνες, Node.js.
 
 ```bash
 mvn test
+```
 ## Βάση
 Οι ρυθμίσεις μένουν στον υπολογιστή σου, στο `db/src/main/resources/db.properties`.
 Το αρχείο είναι στο `.gitignore` και δεν ανεβαίνει.
