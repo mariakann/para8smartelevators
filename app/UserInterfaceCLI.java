@@ -4,7 +4,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Scanner;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class UserInterfaceCLI {
 
@@ -22,10 +25,12 @@ public class UserInterfaceCLI {
 
     private static class AssignmentResult {
         final String elevatorId;
+        final int estimatedWaitSeconds;
         final boolean isFallback;
 
-        AssignmentResult(String elevatorId, boolean isFallback) {
+        AssignmentResult(String elevatorId, int estimatedWaitSeconds, boolean isFallback) {
             this.elevatorId = elevatorId;
+            this.estimatedWaitSeconds = estimatedWaitSeconds;
             this.isFallback = isFallback;
         }
     }
@@ -94,10 +99,10 @@ public class UserInterfaceCLI {
 
     public static void showElevators() {
         System.out.println("\n Lista Anelkusthrwn (A, B, C)");
-        //String[] ids = {"A", "B", "C", "D", "E"};
-        //int[] floors = {0, 2, 4, 6, 8};
+        
         for (int i = 0; i < TOTAL_ELEVATORS; i++) {
-            System.out.println("Elevator ID: " + ELEVATOR_IDS[i] + " | Trexwn Orofos:" + ELEVATOR_FLOORS[i] + " | Katastash: IDLE");
+            String expressInfo = "C".equals(ELEVATOR_IDS[i]) ? " | Express: YES" : " | Express: NO";
+            System.out.println("Elevator ID: " + ELEVATOR_IDS[i] + " | Trexwn Orofos:" + ELEVATOR_FLOORS[i] + " | Katastash: IDLE" + expressInfo);
         }
     }
 
@@ -115,6 +120,33 @@ public class UserInterfaceCLI {
         return bestId;
     }
 
+    private static int calculateFallbackWait(int origin, String elevatorId) {
+        for (int i = 0; i < TOTAL_ELEVATORS; i++) {
+            if (ELEVATOR_IDS[i].equals(elevatorId)) {
+                return Math.abs(ELEVATOR_FLOORS[i] - origin) * 2;
+            }
+        }
+        return 0;
+    }
+    
+     /*
+     AI-Tool: Gemini
+     AI-Model: N/A
+     AI-Task: Update UserInterfaceCLI wait time display, and fallback
+     AI-Prompt-1: Send meetingCode to API, show wait time, keep fallback, fix input
+     AI-Tokens: ~500
+     AI-Role: Developer Assistant
+     */
+
+    private static String escapeJson(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"");
+    }
+
      /*
      AI-Tool: Gemini
      AI-Model: N/A
@@ -124,42 +156,61 @@ public class UserInterfaceCLI {
      AI-Role: Developer Assistant
      */
 
-    public static AssignmentResult requestElevatorFromApi(int origin, int destination, int priority) {
+    public static AssignmentResult requestElevatorFromApi(int origin, int destination, int priority, String meetingCode) {
 
 
         //Για τις υπόλοιπες διαδρομές χρησιμοποιείται το API
 
         try {
-            HttpClient client = HttpClient.newHttpClient();
+            HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(5))
+                .build();
+
+            String safeCode = escapeJson(meetingCode == null ? "" : meetingCode.trim());
+
             String jsonBody = String.format(
-        "{\"origin\":%d,\"destination\":%d,\"priority\":%d}",
-                origin, destination, priority
+        "{\"origin\":%d,\"destination\":%d,\"priority\":%d,\"meetingCode\":\"%s\"}",
+                origin, destination, priority, safeCode
             );
 
             HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(API_URL))
+                .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json; charset=UTF-8")
                 .POST(HttpRequest.BodyPublishers.ofString(jsonBody, StandardCharsets.UTF_8))
                 .build();
 
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
-            if (response.statusCode() == 200) {
+            if (response.statusCode() == 200 && response.body() != null) {
                 String body = response.body().trim();
-                String key = "\"elevatorId\":\"";
-                int start = body.indexOf(key);
-                if (start != -1) {
-                    start += key.length();
-                    int end = body.indexOf("\"", start);
-                    if (end != -1) {
-                        return new AssignmentResult(body.substring(start,end), false);
+
+                Pattern elevatorPattern = Pattern.compile("\"elevatorId\"\\s*:\\s*\"([A-Za-z0-9]+)\"");
+                Pattern waitPattern = Pattern.compile("\"estimatedWaitSeconds\"\\s*:\\s*(\\d+)");
+
+                Matcher elevatorMatcher = elevatorPattern.matcher(body);
+                Matcher waitMatcher = waitPattern.matcher(body);
+
+                if (elevatorMatcher.find() && waitMatcher.find()) {
+                    String elevatorId = elevatorMatcher.group(1).trim();
+                    int estimatedWaitSeconds = Integer.parseInt(waitMatcher.group(1));
+
+                    for (String validId : ELEVATOR_IDS) {
+                        if (validId.equals(elevatorId)) {
+                            return new AssignmentResult(elevatorId, estimatedWaitSeconds, false);
+                        }
                     }
                 }
             }
         } catch (Exception e) {
-            return new AssignmentResult(chooseElevator(origin), true);
+            String fallbackId = chooseElevator(origin);
+            int fallbackWait = calculateFallbackWait(origin, fallbackId);
+            return new AssignmentResult(fallbackId, fallbackWait, true);
         }
-        return new AssignmentResult(chooseElevator(origin), true);
+
+        String fallbackId = chooseElevator(origin);
+        int fallbackWait = calculateFallbackWait(origin, fallbackId);
+        return new AssignmentResult(fallbackId, fallbackWait, true);
     }
 
     /*
@@ -210,33 +261,36 @@ public class UserInterfaceCLI {
             System.out.println("SFALMA: To Employee ID einai ypoxrewtiko gia ayto to aithma.");
         }
 
-        String meetingId = "";
+        String meetingCode = "";
 
         if (priority == 2) {
-            while (meetingId.isEmpty()) {
-                System.out.print("Meeting ID (ypoxrewtiko): ");
-                meetingId = scanner.nextLine().trim();
+            while (meetingCode.isEmpty()) {
+                System.out.print("Meeting Code (ypoxrewtiko): ");
 
-                if (meetingId.isEmpty()) {
-                    System.out.println("SFALMA: To Meeting ID einai ypoxrewtiko.");
+                meetingCode = scanner.nextLine().trim();
+
+                if (meetingCode.isEmpty()) {
+                    System.out.println("SFALMA: To Meeting Code einai ypoxrewtiko.");
                 }
             }
         }
         
         //Επιλογή ανελκυστήρα
-        AssignmentResult result = requestElevatorFromApi(originFloor, destinationFloor, priority);
+        AssignmentResult result = requestElevatorFromApi(originFloor, destinationFloor, priority, meetingCode);
 
         if (result.isFallback) {
             System.out.println("\n Prosoxh! To API den apanthse. Egine EFEDRIKH ANATHESH anelkusthra!");
         } else {
-            System.out.println("\n To aithma elegxthke epityxws!");
+            System.out.println("\n To aithma ypoblithike epityxws!");
         }
 
         //Εμφάνιση Αποτελέσματος
-        System.out.println("ID ergazomenou: " + (employeeId.isEmpty() ? "DEN DOTHKE" : employeeId));
+        System.out.println("ID ergazomenou: " + (employeeId.isEmpty() ? "DEN DOTHIKE" : employeeId));
         System.out.println("Diadromh: Orofos " + originFloor + "-> Orofos " + destinationFloor);
         System.out.println("Proteraiothta: " + priority);
-        System.out.println("Anelkusthras: " + result.elevatorId + (result.isFallback ? " (Efadrikh Anathesh)" : ""));
+        System.out.println("Anelkusthras: " + result.elevatorId);
+        System.out.println("Estimated Wait: " + result.estimatedWaitSeconds + " seconds");
+        System.out.println("Assignment Type: " + (result.isFallback ? "FALLBACK (Efedrikh Anathesh Anelkusthra)" : "API"));
 
         switch (priority) {
             case 1:
@@ -244,10 +298,12 @@ public class UserInterfaceCLI {
                 break;
             case 2:
                 System.out.println("Tupos Aithmatos: Meeting");
-                System.out.println("Kwdikos Synanthshs: " + meetingId);
+                System.out.println("Kwdikos Synanthshs: " + meetingCode);
                 break;
             case 3:
                 System.out.println("Tupos Aithmatos: Normal");
+                break;
+            default:
                 break;
         }
 
@@ -319,4 +375,3 @@ public class UserInterfaceCLI {
     }
 
 }
-
