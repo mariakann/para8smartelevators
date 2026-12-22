@@ -266,4 +266,36 @@ void onlyElevatorCIsExpress() throws SQLException {
     assertTrue(elevators.get(2).isExpress());
 }
 
+@Test
+void expiredAccessCodeCannotBeValidated() {
+
+    String code = "EXPIRED";
+
+    AccessCode expiredCode = new AccessCode(
+            1,
+            1,
+            AccessCode.generateHash(code),
+            true,
+            OffsetDateTime.now().minusMinutes(10)
+    );
+
+    assertTrue(expiredCode.isExpired());
+    assertFalse(expiredCode.validateCode(code));
+}
+
+@Test
+void expiredAccessCodeReturnsEmpty() throws SQLException {
+
+    when(statement.executeQuery()).thenReturn(rows);
+    when(rows.next()).thenReturn(false);
+
+    assertTrue(
+        repository.verifyAccessCode("EXPIRED").isEmpty()
+    );
+
+    verify(statement).setString(
+        1, AccessCode.generateHash("EXPIRED")
+    );
+}
+
 }
