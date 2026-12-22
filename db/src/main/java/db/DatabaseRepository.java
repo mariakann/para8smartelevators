@@ -124,6 +124,9 @@ public class DatabaseRepository {
                 elevator.setCurrentFloor(currentFloor);
                 elevator.setStatus(rs.getString("status"));
 
+                // Μόνο ο ανελκυστήρας C χαρακτηρίζεται express
+                elevator.setExpress("C".equals(id));
+
                 elevators.add(elevator);
             }
         }

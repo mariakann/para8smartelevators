@@ -233,4 +233,37 @@ class DatabaseRepositoryTest {
                 () -> repository.saveAuditLog(log)
         );
     }
+
+@Test
+void onlyElevatorCIsExpress() throws SQLException {
+
+    // Arrange - Προετοιμασία δεδομένων
+    when(statement.executeQuery()).thenReturn(rows);
+
+    when(rows.next())
+            .thenReturn(true, true, true, false);
+
+    when(rows.getString("id"))
+            .thenReturn("A", "B", "C");
+
+    when(rows.getInt("capacity"))
+            .thenReturn(8);
+
+    when(rows.getObject("current_floor", Integer.class))
+            .thenReturn(0, 4, 9);
+
+    when(rows.getString("status"))
+            .thenReturn("IDLE");
+
+    // Act - Εκτέλεση μεθόδου
+    List<Elevator> elevators = repository.getElevators();
+
+    // Assert - Έλεγχος αποτελεσμάτων
+    assertEquals(3, elevators.size());
+
+    assertFalse(elevators.get(0).isExpress());
+    assertFalse(elevators.get(1).isExpress());
+    assertTrue(elevators.get(2).isExpress());
+}
+
 }
