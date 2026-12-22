@@ -75,10 +75,24 @@ export default function EmployeeScreen() {
     };
 
 
+    const calculateFallbackWait = (origin, elevatorId) => {
+        const idx = ELEVATOR_IDS.indexOf(elevatorId);
+        if (idx === -1) return 0;
+        return Math.abs(ELEVATOR_FLOORS[idx] - origin) * 2;
+    };
 
 
+     /*
+     AI-Tool: Gemini
+     AI-Model: Gemini
+     AI-Task: Update EmployeeScreen to send meetingCode to API, display result.elevatorId and estimatedWaitSeconds, and show fallback assignment message
+     AI-Prompt-1: Ενημέρωση EmployeeScreen ώστε να στέλνει meetingCode στο API, να εμφανίζει result.elevatorId και estimatedWaitSeconds και μήνυμα εφεδρικής ανάθεσης όταν το API δεν απαντά
+     AI-Tokens: ~800
+     AI-Role: Developer Assistant
+     */
 
-    const requestElevatorFromApi = async (origin, destination, priorityLevel) => {
+
+    const requestElevatorFromApi = async (origin, destination, priorityLevel, code) => {
         try {
             const response = await fetch(API_URL, {
                 method: "POST",
@@ -89,20 +103,45 @@ export default function EmployeeScreen() {
                     origin,
                     destination,
                     priority: priorityLevel,
+                    meetingCode: code,
                 })
             });
 
             if (response.ok) {
                 const data = await response.json();
-                if(data && typeof data.elevatorId === "string" && data.elevatorId.trim() !== "") {
-                    return {elevatorId: data.elevatorId.trim(), isFallback: false };
+                if (
+                    data &&
+                    typeof data.elevatorId === "string" &&
+                    data.elevatorId.trim() !== ""
+                ) {
+                    const waitSeconds =
+                        typeof data.estimatedWaitSeconds === "number"
+                            ? data.estimatedWaitSeconds
+                            : calculateFallbackWait(origin, data.elevatorId.trim());
+
+                    return {
+                        elevatorId: data.elevatorId.trim(),
+                        estimatedWaitSeconds: waitSeconds,
+                        isFallback: false,
+                    };
                 }
             }
         } catch {
-            return {elevatorId: chooseElevator(origin), isFallback: true };
+            const fallbackId = chooseElevator(origin);
+            return {
+                elevatorId: fallbackId,
+                estimatedWaitSeconds: calculateFallbackWait(origin, fallbackId),
+                isFallback: true,
+            };
         }
-        return {elevatorId: chooseElevator(origin), isFallback: true };
-    }
+
+        const fallbackId = chooseElevator(origin);
+        return {
+            elevatorId: fallbackId,
+            estimatedWaitSeconds: calculateFallbackWait(origin, fallbackId),
+            isFallback: true,
+        };
+    };
     
     const handleSubmitting = async () => {
 
@@ -144,9 +183,9 @@ export default function EmployeeScreen() {
 
         try {
 
-            const result = await requestElevatorFromApi(originFloor, destinationFloor, priority);
+            const result = await requestElevatorFromApi(originFloor, destinationFloor, priorityLevel, meeting);
             const requestType = priorityLevel === 1 ? "Emergency" : priorityLevel === 2 ? "Meeting" : "Normal";
-            const alertTitle = result.isFallback ? "Εφεδρική Ανάθεση Αωελκυστήρα" : "Το αίτημα ελέγχθηκε επιτυχώς!"
+            const alertTitle = result.isFallback ? "Εφεδρική Ανάθεση Ανελκυστήρα" : "Το αίτημα υποβλήθηκε επιτυχώς!"
 
 
             let resultMessage = result.isFallback ? "Προσοχή! Το API δεν απάντησε. Έγινε ΕΦΕΔΡΙΚΗ ΑΝΑΘΕΣΗ ανελκυστήρα!\n\n" : "";
@@ -155,7 +194,8 @@ export default function EmployeeScreen() {
                               `Διαδρομή: Όροφος ${originFloor} -> Όροφος ${destinationFloor}\n` +
                               `Τύπος Αιτήματος: ${requestType}\n` +
                               `Προτεραιότητα: ${priorityLevel}\n` +
-                              `Ανελκυστήρας: ${assignedElevatorId}`;
+                              `Ανελκυστήρας: ${result.elevatorId}\n` +
+                              `Εκτίμηση αναμονής: ${result.estimatedWaitSeconds} seconds`;
 
             if (employee !== "") {
                 resultMessage += `\nID Εργαζομένου: ${employee}`;
@@ -322,7 +362,7 @@ export default function EmployeeScreen() {
                         style={styles.input}
                         value={password}
                         onChangeText={setPassword}
-                        placeholder="πχ MEET1"
+                        placeholder="Κωδικός Χρήστη"
                         placeholderTextColor="#666"
                         autoCapitalize="none"
                         />
@@ -360,7 +400,7 @@ export default function EmployeeScreen() {
                                 flexGrow: 1,
                             },
                             title: {
-                                fontSize: 38,
+                                fontSize: 39,
                                 fontWeight: "bold",
                                 textAlign: "center",
                                 color: "#1f82ac",
@@ -400,11 +440,11 @@ export default function EmployeeScreen() {
                                 lineHeight: 24,
                             },
                             restricted: {
-                                color: "#cb6a6a",
+                                color: "#cf6868",
                                 fontWeight: "bold",
                             },
                             normal: {
-                                color: "#8e9eb0",
+                                color: "#88a0bb",
                                 fontWeight: "bold",
                             },
                             statusText: {
