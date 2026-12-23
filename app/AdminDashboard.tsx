@@ -1,18 +1,23 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-// Admin screen: the floor map and a card for every elevator, with fixed data.
-// TODO: read the elevators from getElevators() of DatabaseRepository through the api
+// Admin screen: the floor map and a card for every elevator, read from the api.
+// If the api does not answer, the screen keeps the data it had and says so.
 
-// the statuses EmergencyRestController uses: EMERGENCY after an alarm, IDLE after the reset
-type ElevatorStatus = "IDLE" | "EMERGENCY";
+// RestApiServer, the same server EmployeeScreen calls
+const API_URL = "http://localhost:8080/api";
+const ELEVATORS_PATH = "/elevators";
+const ALARM_PATH = "/emergency/alarm";
+const RESET_PATH = "/emergency/reset";
+const TIMEOUT_MS = 3000;
 
 // fields of the Elevator class in db, express is false unless setExpress(true)
+// status is IDLE, EMERGENCY after an alarm, or another text such as MOVING
 interface Elevator {
     id: string;
     capacity: number;
     currentFloor: number;
-    status: ElevatorStatus;
+    status: string;
     express: boolean;
 }
 
@@ -30,13 +35,16 @@ const floors = Array.from({ length: maxFloor - minFloor + 1 }, (_, index) => ({
     isRestricted: index >= firstRestrictedFloor,
 })).reverse();
 
-// example data until the api is ready: A at 0, B at 4, C at 9, as in MvpDemo and EmergencyModal
+// fixed data, shown until the api answers: A at 0, B at 4, C at 9, as in MvpDemo and EmergencyModal
 // C is the express elevator, as in DispatchAlgorithmTest
 const startElevators: Elevator[] = [
     { id: "A", capacity: 8, currentFloor: 0, status: "IDLE", express: false },
     { id: "B", capacity: 8, currentFloor: 4, status: "IDLE", express: false },
     { id: "C", capacity: 8, currentFloor: 9, status: "IDLE", express: true },
 ];
+
+// fixed line, the api has no events yet: the MEET9 call of the demo
+const meetingEvent = "Meeting στον όροφο 9, κωδικός δεκτός, καμπίνα C";
 
 // like triggerEmergency(): no elevator stays IDLE
 export function afterAlarm(list: Elevator[]): Elevator[] {
@@ -48,11 +56,105 @@ export function afterReset(list: Elevator[]): Elevator[] {
     return list.map((elevator) => ({ ...elevator, status: "IDLE" }));
 }
 
+// returns the text of the answer, a server that takes too long counts as no answer
+async function callApi(method: "GET" | "POST", path: string): Promise<string> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+    try {
+        const response = await fetch(API_URL + path, { method, signal: controller.signal });
+        if (!response.ok) {
+            throw new Error(`${method} ${path} returned ${response.status}`);
+        }
+        return await response.text();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function isElevator(item: any): item is Elevator {
+    return (
+        typeof item?.id === "string" &&
+        Number.isInteger(item.currentFloor) &&
+        typeof item.status === "string"
+    );
+}
+
+async function fetchFleetStatus(): Promise<Elevator[]> {
+    const list = JSON.parse(await callApi("GET", ELEVATORS_PATH));
+
+    if (!Array.isArray(list) || list.length === 0 || !list.every(isElevator)) {
+        throw new Error("The api did not return a list of elevators");
+    }
+    return list;
+}
+
 const rowHeight = 22;
 
 export default function AdminDashboard({ role }: { role: string }) {
     const [elevators, setElevators] = useState(startElevators);
-    const alarm = elevators.some((elevator) => elevator.status !== "IDLE");
+    // fromApi: the elevators on the screen came from the api at least once
+    const [fromApi, setFromApi] = useState(false);
+    const [apiAnswers, setApiAnswers] = useState(false);
+    const [busy, setBusy] = useState(true);
+    const [commandNote, setCommandNote] = useState("");
+    const alarm = elevators.some((elevator) => elevator.status === "EMERGENCY");
+
+    useEffect(() => {
+        if (role === "ADMIN") {
+            refresh();
+        }
+    }, [role]);
+
+    // returns false when the api does not answer, the elevators stay as they were
+    async function loadElevators(): Promise<boolean> {
+        try {
+            setElevators(await fetchFleetStatus());
+            setFromApi(true);
+            setApiAnswers(true);
+            return true;
+        } catch {
+            setApiAnswers(false);
+            return false;
+        }
+    }
+
+    async function refresh() {
+        setBusy(true);
+        if (await loadElevators()) {
+            setCommandNote("");
+        }
+        setBusy(false);
+    }
+
+    // sends the command and reads the elevators again, without the api only the screen changes
+    async function sendCommand(path: string, localChange: (list: Elevator[]) => Elevator[]) {
+        setBusy(true);
+        setCommandNote("");
+        let sent = true;
+        try {
+            await callApi("POST", path);
+        } catch {
+            sent = false;
+        }
+
+        const loaded = await loadElevators();
+        if (!loaded) {
+            setElevators(localChange);
+        }
+
+        if (sent) {
+            setCommandNote("Το API δέχτηκε την εντολή.");
+        } else if (loaded) {
+            setCommandNote("Το API δεν επιβεβαίωσε την εντολή.");
+        } else {
+            setCommandNote("Το API δεν απάντησε. Η αλλαγή έγινε μόνο στην οθόνη.");
+        }
+        setBusy(false);
+    }
+
+    const onEmergencyTrigger = () => sendCommand(ALARM_PATH, afterAlarm);
+    const onSystemReset = () => sendCommand(RESET_PATH, afterReset);
 
     if (role !== "ADMIN") {
         return (
@@ -77,7 +179,10 @@ export default function AdminDashboard({ role }: { role: string }) {
                 </View>
             )}
 
-            <Text style={styles.heading}>Χάρτης Ορόφων (δεδομένα παραδείγματος)</Text>
+            <Text style={styles.heading}>Χάρτης Ορόφων</Text>
+            <Text style={[styles.note, !busy && !apiAnswers && styles.noteWarning]}>
+                {sourceText(busy, apiAnswers, fromApi)}
+            </Text>
 
             <View style={styles.card}>
                 <View style={styles.row}>
@@ -121,7 +226,7 @@ export default function AdminDashboard({ role }: { role: string }) {
                     <Text style={styles.text}>Τρέχων Όροφος: {elevator.currentFloor}</Text>
                     <Text style={styles.text}>
                         Κατάσταση:{" "}
-                        <Text style={elevator.status === "IDLE" ? styles.statusText : styles.statusAlarm}>
+                        <Text style={elevator.status === "EMERGENCY" ? styles.statusAlarm : styles.statusText}>
                             {statusLabel(elevator.status)}
                         </Text>
                         <Text style={styles.statusCode}> ({elevator.status})</Text>
@@ -129,16 +234,23 @@ export default function AdminDashboard({ role }: { role: string }) {
                 </View>
             ))}
 
-            <Text style={styles.heading}>Δοκιμή συναγερμού</Text>
-            <Text style={styles.note}>
-                Μέχρι να συνδεθεί το api, οι καταστάσεις αλλάζουν εδώ όπως στο EmergencyRestController.
-            </Text>
+            <Pressable style={styles.refreshButton} onPress={refresh} disabled={busy}>
+                <Text style={styles.buttonText}>Ανανέωση</Text>
+            </Pressable>
+
+            <Text style={styles.heading}>Συμβάντα (δεδομένα παραδείγματος)</Text>
+            <View style={styles.card}>
+                <Text style={styles.text}>{meetingEvent}</Text>
+            </View>
+
+            <Text style={styles.heading}>Έκτακτη ανάγκη</Text>
+            {commandNote !== "" && <Text style={styles.note}>{commandNote}</Text>}
             {alarm ? (
-                <Pressable style={styles.resetButton} onPress={() => setElevators(afterReset(elevators))}>
+                <Pressable style={styles.resetButton} onPress={onSystemReset} disabled={busy}>
                     <Text style={styles.buttonText}>Επαναφορά συστήματος</Text>
                 </Pressable>
             ) : (
-                <Pressable style={styles.alarmButton} onPress={() => setElevators(afterAlarm(elevators))}>
+                <Pressable style={styles.alarmButton} onPress={onEmergencyTrigger} disabled={busy}>
                     <Text style={styles.buttonText}>Συναγερμός</Text>
                 </Pressable>
             )}
@@ -153,18 +265,34 @@ function MapCell({ elevator, floor }: { elevator: Elevator; floor: number }) {
 
     return (
         <View style={styles.cell}>
-            <View style={[styles.car, elevator.status !== "IDLE" && styles.carAlarm]}>
+            <View style={[styles.car, elevator.status === "EMERGENCY" && styles.carAlarm]}>
                 <Text style={styles.carText}>{elevator.id}</Text>
             </View>
         </View>
     );
 }
 
-function statusLabel(status: ElevatorStatus): string {
+function statusLabel(status: string): string {
     if (status === "EMERGENCY") {
         return "Έκτακτη ανάγκη";
     }
-    return "Σε αναμονή";
+    if (status === "MOVING") {
+        return "Σε κίνηση";
+    }
+    return status === "IDLE" ? "Σε αναμονή" : "Μη διαθέσιμος";
+}
+
+// tells the admin where the elevators on the screen come from
+function sourceText(busy: boolean, apiAnswers: boolean, fromApi: boolean): string {
+    if (busy) {
+        return "Γίνεται σύνδεση με το API...";
+    }
+    if (apiAnswers) {
+        return "Τα δεδομένα έρχονται από το API.";
+    }
+    return fromApi
+        ? "Το API δεν απάντησε. Τα δεδομένα μπορεί να μην ισχύουν πια."
+        : "Το API δεν απάντησε. Η οθόνη δείχνει σταθερά δεδομένα.";
 }
 
 const styles = StyleSheet.create({
@@ -261,6 +389,15 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: "#94a3b8",
         marginBottom: 12,
+    },
+    noteWarning: {
+        color: "#fbbf24",
+    },
+    refreshButton: {
+        backgroundColor: "#0c4a6e",
+        padding: 14,
+        borderRadius: 8,
+        alignItems: "center",
     },
     alarmButton: {
         backgroundColor: "#991b1b",
