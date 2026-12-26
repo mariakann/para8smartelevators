@@ -10,6 +10,7 @@ type Cabin = {
 type EmergencyModalProps = {
   visible: boolean;
   onClose: () => void;
+  apiBaseUrl?: string;
   onTriggerEmergency?: (eventType: string) => void;
   onResetSystem?: () => void;
 };
@@ -23,13 +24,36 @@ const INITIAL_CABINS: Cabin[] = [
 export function EmergencyModal({
   visible,
   onClose,
+  apiBaseUrl = "http://127.0.0.1:8080",
   onTriggerEmergency,
   onResetSystem,
 }: EmergencyModalProps) {
   const [emergencyActive, setEmergencyActive] = useState(false);
   const [cabins, setCabins] = useState<Cabin[]>(INITIAL_CABINS);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSoundAlarm() {
+  async function postEmergencyAction(
+    path: string,
+    body?: Record<string, unknown>
+  ): Promise<boolean> {
+    try {
+      const response = await fetch(`${apiBaseUrl}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async function handleSoundAlarm() {
+    if (submitting) return;
+    setSubmitting(true);
+
+    const eventType = "GENERAL_EMERGENCY";
     setEmergencyActive(true);
     setCabins((current) =>
       current.map((cabin) => ({
@@ -40,19 +64,41 @@ export function EmergencyModal({
     );
 
     if (onTriggerEmergency) {
-      onTriggerEmergency("GENERAL_EMERGENCY");
+      onTriggerEmergency(eventType);
     }
+
+    // Προσαρμόστε το path αν ο RestApiServer χρησιμοποιεί διαφορετικό route
+    const ok = await postEmergencyAction("/api/emergency/alarm", { eventType });
+    setStatusMessage(
+      ok
+        ? "Ο συναγερμός καταχωρήθηκε στο API."
+        : "Το API δεν απάντησε — κρατήθηκε η τοπική κατάσταση συναγερμού."
+    );
+    setSubmitting(false);
   }
 
-  function handleResetSystem() {
+  async function handleResetSystem() {
+    if (submitting) return;
+    setSubmitting(true);
+
     setEmergencyActive(false);
     setCabins(INITIAL_CABINS);
+
     if (onResetSystem) {
       onResetSystem();
     }
+
+    // Προσαρμόστε το path αν ο RestApiServer χρησιμοποιεί διαφορετικό route
+    const ok = await postEmergencyAction("/api/emergency/reset");
+    setStatusMessage(
+      ok
+        ? "Η επαναφορά συστήματος καταχωρήθηκε στο API."
+        : "Το API δεν απάντησε — κρατήθηκε η τοπική επαναφορά."
+    );
+    setSubmitting(false);
   }
 
-  function handleClose() {   
+  function handleClose() {
     onClose();
   }
 
@@ -72,6 +118,10 @@ export function EmergencyModal({
               : "Έλεγχος καταστάσης θαλάμων πριν τον συναγερμό."}
           </Text>
 
+          {statusMessage && (
+            <Text style={styles.statusNotice}>{statusMessage}</Text>
+          )}
+
           <View style={styles.list}>
             {cabins.map((cabin) => (
               <View key={cabin.id} style={styles.cabinRow}>
@@ -88,12 +138,20 @@ export function EmergencyModal({
             ))}
           </View>
 
-          <Pressable style={styles.alarmButton} onPress={handleSoundAlarm}>
+          <Pressable
+            style={styles.alarmButton}
+            onPress={handleSoundAlarm}
+            disabled={submitting}
+          >
             <Text style={styles.alarmButtonText}>Συναγερμός</Text>
           </Pressable>
 
           {emergencyActive && (
-            <Pressable style={styles.resetButton} onPress={handleResetSystem}>
+            <Pressable
+              style={styles.resetButton}
+              onPress={handleResetSystem}
+              disabled={submitting}
+            >
               <Text style={styles.resetButtonText}>Επαναφορά συστήματος</Text>
             </Pressable>
           )}
@@ -130,6 +188,13 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     color: "#cbd5e1",
+  },
+  statusNotice: {
+    fontSize: 13,
+    color: "#fde68a",
+    backgroundColor: "#292524",
+    padding: 10,
+    borderRadius: 8,
   },
   list: {
     gap: 8,
@@ -176,4 +241,4 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "bold",
   },
-});
+})
