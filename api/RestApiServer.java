@@ -40,6 +40,9 @@ public class RestApiServer {
 
         server.createContext("/api/elevators/",
                 new ElevatorRestController(floorCount, elevatorCount));
+
+        EmergencyRestController emergencyController = new EmergencyRestController();
+        server.createContext("/api/emergency", emergencyController);
     }
 
     public static void main(String[] args) throws IOException {
