@@ -1,4 +1,5 @@
 package gr.aueb.para8.db;
+
 import java.time.OffsetDateTime;
 
 public class RideRequest {
@@ -24,8 +25,8 @@ public class RideRequest {
         if (originFloor == destinationFloor) {
             throw new IllegalArgumentException("Origin and destination must differ");
         }
-if (priorityLevel != EMERGENCY && priorityLevel != MEETING && priorityLevel != NORMAL) {
-            throw new IllegalArgumentException("Priority lrvel must be 1, 2 or 3: " + priorityLevel);
+        if (priorityLevel != EMERGENCY && priorityLevel != MEETING && priorityLevel != NORMAL) {
+            throw new IllegalArgumentException("Priority level must be 1, 2 or 3: " + priorityLevel);
         }
         this.employeeId = employeeId;
         this.originFloor = originFloor;
@@ -33,7 +34,7 @@ if (priorityLevel != EMERGENCY && priorityLevel != MEETING && priorityLevel != N
         this.priorityLevel = priorityLevel;
         this.status = PENDING;
     }
-    
+
     public boolean isGoingUp() {
         return destinationFloor > originFloor;
     }
@@ -81,7 +82,7 @@ if (priorityLevel != EMERGENCY && priorityLevel != MEETING && priorityLevel != N
     public Long getMeetingId() {
         return meetingId;
     }
-    
+
     public void setMeetingId(Long meetingId) {
         this.meetingId = meetingId;
     }
@@ -94,8 +95,8 @@ if (priorityLevel != EMERGENCY && priorityLevel != MEETING && priorityLevel != N
         return status;
     }
 
-    @Override 
-    public  String toString() {
-        return "RideRequest{id=" + id + ", form=" + originFloor + ", to=" + destinationFloor + ", priority=" + ", status=" + status + "}";
+    @Override
+    public String toString() {
+        return "RideRequest{id=" + id + ", from=" + originFloor + ", to=" + destinationFloor + ", priority=" + priorityLevel + ", status=" + status + "}";
     }
 }
