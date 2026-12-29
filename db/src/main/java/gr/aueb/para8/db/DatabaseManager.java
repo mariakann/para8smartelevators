@@ -57,6 +57,10 @@ public class DatabaseManager {
 
     }
 
+    public Connection getConnection() {
+        return connection;
+    }
+    
     public void closeConnection() {
         if (connection == null) {
             return;
