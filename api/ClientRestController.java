@@ -17,16 +17,24 @@ import gr.aueb.para8.db.Elevator;
 import gr.aueb.para8.db.RideRequest;
 
 public class ClientRestController implements HttpHandler {
+
     private final int floorCount;
     private final DatabaseRepository repository;
+    private final List<Elevator> elevators;
 
     public ClientRestController(int floorCount) {
-        this(floorCount, null);
+        this(floorCount, null, null);
     }
 
     public ClientRestController(int floorCount,
             DatabaseRepository repository) {
+        this(floorCount, null, repository);
+    }
+
+    public ClientRestController(int floorCount, List<Elevator> elevators,
+            DatabaseRepository repository) {
         this.floorCount = floorCount;
+        this.elevators = elevators;
         this.repository = repository;
     }
 
@@ -35,23 +43,24 @@ public class ClientRestController implements HttpHandler {
 
         RideRequest ride = new RideRequest(
                 null, origin, destination, priority);
-        List<Elevator> elevators;
+        List<Elevator> rideElevators;
 
-        if (repository == null) {
+        if (this.elevators != null) {
+            rideElevators = this.elevators;
+        } else if (repository == null) {
             Elevator a = new Elevator("A", 8);
             Elevator b = new Elevator("B", 8);
             Elevator c = new Elevator("C", 8);
 
             b.setCurrentFloor(4);
             c.setCurrentFloor(9);
-            elevators = List.of(a, b, c);
+            rideElevators = List.of(a, b, c);
         } else {
-            elevators = repository.getElevators();
+            rideElevators = repository.getElevators();
         }
 
         DispatchAlgorithm algorithm = new DispatchAlgorithm();
-        Elevator chosen = algorithm.chooseElevator(ride, elevators);
-
+        Elevator chosen = algorithm.chooseElevator(ride, rideElevators);
         if (chosen == null) {
             return null;
         }

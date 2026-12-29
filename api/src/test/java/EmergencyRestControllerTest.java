@@ -1,3 +1,4 @@
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -6,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import api.EmergencyRestController;
 
 class EmergencyRestControllerTest {
 
@@ -28,8 +30,8 @@ class EmergencyRestControllerTest {
 
         String meetingCode = "MEET9";
         assertFalse(
-            controller.isAvailable(expressIndex),
-            "Expected express elevator C to be unavailable for meeting request (" + meetingCode + ") during alarm"
+                controller.isAvailable(expressIndex),
+                "Expected express elevator C to be unavailable for meeting request (" + meetingCode + ") during alarm"
         );
         assertNotEquals("IDLE", statuses.get(expressIndex));
 

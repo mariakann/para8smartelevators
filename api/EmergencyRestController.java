@@ -1,4 +1,5 @@
 package api;
+
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import java.io.IOException;
@@ -8,15 +9,28 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
+import gr.aueb.para8.db.Elevator;
+
 public class EmergencyRestController implements HttpHandler {
 
-    private final List<String> elevatorIds;
-    private final List<String> elevatorStatuses;
+    private final List<Elevator> elevators;
     private String lastEventType;
 
     public EmergencyRestController() {
-        this.elevatorIds = new ArrayList<>(List.of("A", "B", "C"));
-        this.elevatorStatuses = new ArrayList<>(List.of("IDLE", "IDLE", "IDLE"));
+        this(defaultElevators());
+    }
+
+    public EmergencyRestController(List<Elevator> elevators) {
+        this.elevators = elevators;
+    }
+
+    private static List<Elevator> defaultElevators() {
+        Elevator a = new Elevator("A", 8);
+        Elevator b = new Elevator("B", 8);
+        Elevator c = new Elevator("C", 8);
+        b.setCurrentFloor(4);
+        c.setCurrentFloor(9);
+        return new ArrayList<>(List.of(a, b, c));
     }
 
     public String triggerEmergency(String eventType) {
@@ -25,8 +39,8 @@ public class EmergencyRestController implements HttpHandler {
                 : eventType.trim();
         this.lastEventType = event;
 
-        for (int i = 0; i < elevatorStatuses.size(); i++) {
-            elevatorStatuses.set(i, "EMERGENCY");
+        for (Elevator elevator : elevators) {
+            elevator.setStatus("EMERGENCY");
         }
 
         return "{\"eventType\":\"" + escapeJson(event)
@@ -34,11 +48,19 @@ public class EmergencyRestController implements HttpHandler {
     }
 
     public List<String> getElevatorIds() {
-        return elevatorIds;
+        List<String> ids = new ArrayList<>();
+        for (Elevator elevator : elevators) {
+            ids.add(elevator.getId());
+        }
+        return ids;
     }
 
     public List<String> getElevatorStatuses() {
-        return elevatorStatuses;
+        List<String> statuses = new ArrayList<>();
+        for (Elevator elevator : elevators) {
+            statuses.add(elevator.getStatus());
+        }
+        return statuses;
     }
 
     public String getLastEventType() {
@@ -46,17 +68,17 @@ public class EmergencyRestController implements HttpHandler {
     }
 
     public void resetSystem() {
-        for (int i = 0; i < elevatorStatuses.size(); i++) {
-            elevatorStatuses.set(i, "IDLE");
+        for (Elevator elevator : elevators) {
+            elevator.setStatus(Elevator.IDLE);
         }
         this.lastEventType = null;
     }
 
     public boolean isAvailable(int index) {
-        if (index < 0 || index >= elevatorStatuses.size()) {
+        if (index < 0 || index >= elevators.size()) {
             return false;
         }
-        return "IDLE".equals(elevatorStatuses.get(index));
+        return elevators.get(index).isAvailable();
     }
 
     @Override
@@ -104,7 +126,7 @@ public class EmergencyRestController implements HttpHandler {
 
     private int countAvailableElevators() {
         int count = 0;
-        for (int i = 0; i < elevatorStatuses.size(); i++) {
+        for (int i = 0; i < elevators.size(); i++) {
             if (isAvailable(i)) {
                 count++;
             }
@@ -118,7 +140,7 @@ public class EmergencyRestController implements HttpHandler {
                 : "\"" + escapeJson(lastEventType) + "\"";
         return "{\"lastEventType\":" + eventJson
                 + ",\"availableElevators\":" + countAvailableElevators()
-                + ",\"statuses\":" + toJsonArray(elevatorStatuses) + "}";
+                + ",\"statuses\":" + toJsonArray(getElevatorStatuses()) + "}";
     }
 
     private String toJsonArray(List<String> items) {
