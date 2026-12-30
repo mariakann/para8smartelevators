@@ -81,6 +81,9 @@ public class RestApiServer {
         server.createContext("/api/ride-requests",
                 new ClientRestController(floorCount, elevators, repository));
 
+        server.createContext("/api/elevators",
+                new FleetRestController(elevators));
+
         server.createContext("/api/elevators/",
                 new ElevatorRestController(floorCount, elevatorCount));
 
