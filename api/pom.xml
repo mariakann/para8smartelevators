@@ -45,6 +45,7 @@
                         <include>ElevatorRestController.java</include>
                         <include>RestApiServer.java</include>
                         <include>EmergencyRestController.java</include>
+                        <include>FleetRestController.java</include>
                         <include>EvaluationSystemCLI.java</include>
                     </includes>
                 </configuration>
